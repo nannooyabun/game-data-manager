@@ -6911,7 +6911,6 @@
             // Build CSV rows (added タグ column)
             const rows = [['index用No.', '武将名', '武将-上限人数', '武将-補足事項', '小カテゴリ名', '小カテゴリ-補足事項', 'タグ']];
 
-            let idx = 1;
             for (const cat of categories) {
                 if (cat.id === '_unassigned') continue;  // Skip unassigned
 
@@ -6919,8 +6918,8 @@
 
                 for (const genName of cat.generals) {
                     const genData = masterData.generals?.[genName] || {};
-                    // Use stored indexNo if available, otherwise use sequential position
-                    const indexNo = genData.indexNo !== undefined ? genData.indexNo : idx;
+                    // Leave blank when indexNo is not assigned
+                    const indexNo = genData.indexNo ?? '';
                     rows.push([
                         indexNo,
                         genName,
@@ -6930,7 +6929,6 @@
                         categoryNotes,
                         getTagNamesForGeneral(genName)
                     ]);
-                    idx++;
                 }
             }
 
@@ -6939,7 +6937,7 @@
             if (unassigned && unassigned.generals.length > 0) {
                 for (const genName of unassigned.generals) {
                     const genData = masterData.generals?.[genName] || {};
-                    const indexNo = genData.indexNo !== undefined ? genData.indexNo : idx;
+                    const indexNo = genData.indexNo ?? '';
                     rows.push([
                         indexNo,
                         genName,
@@ -6949,7 +6947,6 @@
                         '',
                         getTagNamesForGeneral(genName)
                     ]);
-                    idx++;
                 }
             }
 
@@ -7125,12 +7122,13 @@
                         generalTagNames[name] = tagNames;
 
                         generals[name] = {
-                            indexNo: indexNo,
                             rallyLimit: rallyLimit,
                             notes: notes,
                             category: category
                             // tags will be added after we resolve tag IDs
                         };
+                        // Firebase rejects undefined values: omit indexNo when not assigned
+                        if (indexNo !== undefined) generals[name].indexNo = indexNo;
 
                         if (category) {
                             if (!categoryGenerals[category]) {
