@@ -853,6 +853,20 @@
             background: transparent;
         }
 
+        /* 同一ユーザーの別軍団で編成済み */
+        .general-item .other-team-formed {
+            font-size: 0.55rem;
+            color: var(--accent-gold);
+            border: 1px solid var(--accent-gold-dim);
+            border-radius: 3px;
+            padding: 0 0.25rem;
+            margin-top: 0.1rem;
+            max-width: 100%;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
         .general-item.hidden-general .hidden-label {
             font-size: 0.55rem;
             color: var(--text-muted);
@@ -4808,6 +4822,7 @@
             // Listen for game data changes
             onValue(ref(database, 'gameData'), (snapshot) => {
                 cachedGameData = snapshot.exists() ? snapshot.val() : {};
+                updateOtherTeamFormedMarkers();
             });
 
             // Listen for custom generals changes
@@ -6057,6 +6072,9 @@
 
             // Render update info section
             renderUpdateInfo();
+
+            // Show generals formed in other 軍団
+            updateOtherTeamFormedMarkers();
         }
 
         // Render dynamic category bulk select buttons
@@ -6144,8 +6162,45 @@
             return false;
         }
 
+        // Mark generals formed in the same user's other 軍団
+        function updateOtherTeamFormedMarkers() {
+            const username = document.getElementById('username')?.value;
+            const userData = username ? cachedGameData[username] : null;
+            const currentTeam = getCurrentTeam();
+            const formedTeams = {};  // generalName -> [teamName]
+            if (userData) {
+                getUserTeams(userData).forEach(team => {
+                    if (team === currentTeam) return;
+                    const gens = getUserTeamData(userData, team)?.generals;
+                    if (!gens) return;
+                    Object.entries(gens).forEach(([name, g]) => {
+                        if (g && typeof g === 'object' && g.formed) {
+                            (formedTeams[name] = formedTeams[name] || []).push(team);
+                        }
+                    });
+                });
+            }
+            document.querySelectorAll('#generalGrid .general-item').forEach(item => {
+                const teams = formedTeams[item.dataset.general];
+                let badge = item.querySelector('.other-team-formed');
+                if (!teams) {
+                    if (badge) badge.remove();
+                    return;
+                }
+                if (!badge) {
+                    badge = document.createElement('span');
+                    badge.className = 'other-team-formed';
+                    item.querySelector('.general-name')?.after(badge);
+                }
+                const label = `${teams.join('・')}で編成`;
+                badge.textContent = label;
+                badge.title = `別軍団（${teams.join('、')}）で編成済み`;
+            });
+        }
+
         // Update deputy states for all generals
         function updateDeputyStates() {
+            updateOtherTeamFormedMarkers();
             document.querySelectorAll('#generalGrid .general-item').forEach(item => {
                 const generalName = item.dataset.general;
                 if (!generalName) return;
@@ -7387,6 +7442,7 @@
         // ========== Progress Update ==========
 
         function updateProgress() {
+            updateOtherTeamFormedMarkers();
             updateSectionProgress('basic', checkBasicProgress());
             updateSectionProgress('weapon', checkWeaponProgress());
             updateSectionProgress('spGeneral', checkSpGeneralProgress());
